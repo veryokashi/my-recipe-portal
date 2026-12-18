@@ -1,0 +1,1863 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="マイレシピ">
+  <meta name="theme-color" content="#FFFDF9">
+  <title>マイレシピポータル</title>
+  <style>
+    :root {
+      --bg: #FFFDF9;
+      --surface: #FFFFFF;
+      --surface-soft: #FFF7ED;
+      --primary: #EA580C;
+      --primary-dark: #C2410C;
+      --text: #1F2937;
+      --text-muted: #6B7280;
+      --border: #F3E8D8;
+      --shadow: 0 4px 14px rgba(234, 88, 12, 0.08);
+      --radius: 16px;
+      --nav-height: 64px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html {
+      background: var(--bg);
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + 20px);
+    }
+
+    /* 固定ヘッダー（iOS上端ブラー対策のため不透明背景＋セーフエリア余白） */
+    header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 10px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .app-title {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+    }
+
+    .header-search-wrap {
+      margin-top: 10px;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-icon {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .search-box {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      font-size: 1rem;
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+    }
+
+    .search-box:focus {
+      border-color: var(--primary);
+    }
+
+    .tab-view {
+      display: none;
+    }
+
+    .tab-view.active {
+      display: block;
+    }
+
+    .filter-bar {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 10px 16px 4px;
+      scrollbar-width: none;
+    }
+    .filter-bar::-webkit-scrollbar { display: none; }
+
+    .chip {
+      flex-shrink: 0;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .chip.active {
+      background: var(--primary);
+      color: #FFF;
+      border-color: var(--primary);
+    }
+
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 16px 8px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .sort-select {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 0.8rem;
+      color: var(--text);
+    }
+
+    .recipe-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      padding: 4px 16px 16px;
+    }
+
+    @media (min-width: 640px) {
+      .recipe-list {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    .card:active {
+      transform: scale(0.985);
+    }
+
+    .thumb-link {
+      position: relative;
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: var(--surface-soft);
+      overflow: hidden;
+      text-decoration: none;
+    }
+
+    .thumb-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .thumb-fallback {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      color: var(--primary-dark);
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .thumb-fallback img {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+    }
+
+    .thumb-badge {
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      background: rgba(17, 24, 39, 0.78);
+      color: #FFF;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      backdrop-filter: blur(4px);
+    }
+
+    .card-body {
+      padding: 12px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+
+    .card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .source-tag {
+      background: var(--surface-soft);
+      color: var(--primary-dark);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+
+    .card-preview {
+      margin: 2px 0 0;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      line-height: 1.45;
+    }
+
+    /* パネル（AI取り込み・設定・ヘルプ） */
+    .panel-container {
+      padding: 14px 16px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .panel-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .panel-title {
+      margin: 0 0 8px;
+      font-size: 1.02rem;
+      font-weight: 800;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .panel-desc {
+      margin: 0 0 12px;
+      font-size: 0.86rem;
+      line-height: 1.6;
+      color: var(--text-muted);
+    }
+
+    .prompt-box {
+      background: #FFFBF5;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 0.82rem;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 0 0 12px;
+      color: var(--text);
+    }
+
+    .ai-textarea {
+      width: 100%;
+      min-height: 180px;
+      padding: 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      font-size: 0.88rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      line-height: 1.5;
+      resize: vertical;
+      outline: none;
+      margin-bottom: 12px;
+    }
+
+    .ai-textarea:focus {
+      border-color: var(--primary);
+    }
+
+    .import-preview {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 12px;
+      font-size: 0.86rem;
+    }
+
+    .import-preview ul {
+      margin: 6px 0 0;
+      padding-left: 18px;
+    }
+
+    .help-steps {
+      margin: 0;
+      padding-left: 20px;
+      font-size: 0.88rem;
+      line-height: 1.7;
+      color: var(--text);
+    }
+
+    .help-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.86rem;
+      line-height: 1.7;
+      color: var(--text-muted);
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      font-weight: 700;
+      padding: 9px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
+
+    .add-subview {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .add-subview.active {
+      display: flex;
+    }
+
+    .badge-note {
+      display: inline-block;
+      background: var(--surface-soft);
+      color: var(--primary-dark);
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    /* 下部タブバー */
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      height: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px));
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .nav-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .nav-btn .nav-icon {
+      font-size: 1.25rem;
+      line-height: 1;
+    }
+
+    .nav-btn.active {
+      color: var(--primary);
+    }
+
+    .fab {
+      position: fixed;
+      right: 16px;
+      bottom: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + 14px);
+      z-index: 25;
+      background: var(--primary);
+      color: #FFF;
+      border: none;
+      border-radius: 999px;
+      padding: 12px 18px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      box-shadow: 0 8px 20px rgba(234, 88, 12, 0.35);
+      cursor: pointer;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.5);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 600px;
+      max-height: 90vh;
+      background: var(--surface);
+      border-radius: 20px 20px 0 0;
+      overflow-y: auto;
+      padding: 18px 18px calc(28px + env(safe-area-inset-bottom, 0px));
+    }
+
+    @media (min-width: 640px) {
+      .modal-backdrop { align-items: center; padding: 16px; }
+      .modal { border-radius: 20px; }
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 800;
+    }
+
+    .close-btn {
+      border: none;
+      background: #F3F4F6;
+      color: var(--text);
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      font-size: 1.1rem;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .url-actions {
+      display: flex;
+      gap: 8px;
+      margin: 10px 0 14px;
+    }
+
+    .browser-btn,
+    .line-share-btn {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 12px 10px;
+      border-radius: 12px;
+      color: #FFF;
+      font-weight: 700;
+      font-size: 0.9rem;
+      text-decoration: none;
+      text-align: center;
+    }
+
+    .browser-btn {
+      background: #1D4ED8;
+    }
+
+    .line-share-btn {
+      background: #06C755;
+    }
+
+    /* 調理モードトグル */
+    .cooking-mode-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin: 10px 0 14px;
+    }
+
+    .cooking-mode-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .cooking-mode-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .cooking-mode-sub {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .cooking-mode-sub.active {
+      color: var(--primary-dark);
+      font-weight: 600;
+    }
+
+    .cooking-mode-sub.error {
+      color: #DC2626;
+      font-weight: 600;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 50px;
+      height: 28px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #D1D5DB;
+      transition: 0.25s;
+      border-radius: 999px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 22px;
+      width: 22px;
+      left: 3px;
+      bottom: 3px;
+      background-color: #FFFFFF;
+      transition: 0.25s;
+      border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    }
+
+    .switch input:checked + .slider {
+      background-color: var(--primary);
+    }
+
+    .switch input:checked + .slider:before {
+      transform: translateX(22px);
+    }
+
+    .action-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .action-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .btn-primary {
+      flex: 1;
+      border: none;
+      background: var(--primary);
+      color: #FFF;
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .btn-secondary {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 11px 14px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+
+    .btn-full {
+      width: 100%;
+    }
+
+    .section-label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--primary-dark);
+      margin: 14px 0 6px;
+    }
+
+    .pre-text {
+      white-space: pre-wrap;
+      font-size: 0.92rem;
+      line-height: 1.6;
+      background: var(--bg);
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin: 0;
+    }
+
+    .danger-zone {
+      margin-top: 24px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .btn-danger-outline {
+      width: 100%;
+      border: 1px solid #FCA5A5;
+      background: #FEF2F2;
+      color: #DC2626;
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+
+    .btn-danger-solid {
+      flex: 1;
+      border: none;
+      background: #DC2626;
+      color: #FFF;
+      padding: 11px 14px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+
+    .confirm-backdrop {
+      z-index: 60;
+      align-items: center;
+      padding: 16px;
+    }
+
+    .confirm-modal {
+      width: 100%;
+      max-width: 340px;
+      background: var(--surface);
+      border-radius: 18px;
+      padding: 20px 18px 18px;
+      text-align: center;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+    }
+
+    .confirm-message {
+      margin: 0 0 18px;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .confirm-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .confirm-actions .btn-secondary {
+      flex: 1;
+    }
+
+    .toast {
+      position: fixed;
+      top: calc(env(safe-area-inset-top, 0px) + 18px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      z-index: 70;
+      background: #1F2937;
+      color: #FFFFFF;
+      padding: 12px 20px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      white-space: nowrap;
+      max-width: calc(100vw - 32px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .form-group input,
+    .form-group textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #D1D5DB;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+
+    .form-group textarea {
+      min-height: 96px;
+      resize: vertical;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 16px;
+      color: var(--text-muted);
+    }
+
+    .radio-row {
+      display: flex;
+      gap: 12px;
+      font-size: 0.86rem;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .radio-row label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      background: var(--surface-soft);
+      border-radius: 10px;
+      font-size: 0.88rem;
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header id="appHeader">
+    <div class="header-top">
+      <h1 class="app-title">🍳 マイレシピポータル</h1>
+
+    </div>
+    <div class="header-search-wrap" id="headerSearchWrap">
+      <input id="searchInput" class="search-box" type="search" placeholder="レシピ名・材料・情報源で検索..." oninput="renderList()">
+    </div>
+  </header>
+
+  <!-- レシピ一覧タブ -->
+  <section id="tab-recipes" class="tab-view active">
+    <div id="filterBar" class="filter-bar"></div>
+    <div class="status-bar">
+      <span id="countText">0件のレシピ</span>
+      <select id="sortSelect" class="sort-select" onchange="renderList()">
+        <option value="repeat">リピート回数順</option>
+        <option value="newest">新しい順</option>
+        <option value="default">登録順</option>
+      </select>
+    </div>
+    <main id="recipeList" class="recipe-list"></main>
+  </section>
+
+  <!-- 追加（AI取り込み・手動入力）タブ -->
+  <section id="tab-ai" class="tab-view">
+    <div class="panel-container">
+      <div class="segmented" role="tablist">
+        <button type="button" class="seg-btn active" data-addmode="ai" onclick="switchAddMode('ai')">✨ AIで追加</button>
+        <button type="button" class="seg-btn" data-addmode="manual" onclick="switchAddMode('manual')">✏️ 手動で追加</button>
+      </div>
+
+      <div id="addMode-ai" class="add-subview active">
+        <div class="panel-card">
+        <span class="badge-note">かんたん登録</span>
+        <h2 class="panel-title">✨ 生成AIの出力を取り込む</h2>
+        <p class="panel-desc">
+          Gemini や ChatGPT などに<strong>レシピのURL・写真・スクリーンショット・メモ</strong>を渡して返ってきた <strong>JSON</strong> をそのまま貼り付けてください。1件でも複数件でもまとめて追加できます（<code>```json</code> で囲まれたままでもOKです）。
+        </p>
+        <textarea id="aiJsonInput" class="ai-textarea" placeholder='例：
+{
+  "name": "まいにちのTKG",
+  "source": "クックパッド",
+  "url": "https://cookpad.com/...",
+  "ingredients": "ごはん：1杯\n卵：1個\nしょうゆ：適量",
+  "steps": "1. 温かいごはんに卵をのせる。\n2. しょうゆをかけて完成。",
+  "repeatCount": 0
+}'></textarea>
+        <div class="action-row" style="margin-bottom:0;">
+          <button type="button" class="btn-secondary" onclick="previewAiImport()">内容を確認</button>
+          <button type="button" class="btn-primary" onclick="executeAiImport()">レシピに追加する</button>
+        </div>
+        <div id="aiPreviewArea" class="import-preview" style="display:none;"></div>
+      </div>
+
+      <div class="panel-card">
+        <h2 class="panel-title">📋 生成AIに渡すプロンプト</h2>
+        <p class="panel-desc">下のボタンでプロンプトをコピーし、レシピのURLやメモ、または<strong>料理本・Instagram等の写真やスクショ</strong>を添付して生成AIに送ってください。</p>
+        <pre id="aiPromptQuick" class="prompt-box"></pre>
+        <button type="button" class="btn-secondary btn-full" onclick="copyAiPrompt()">プロンプトをコピー</button>
+        </div>
+      </div>
+
+      <div id="addMode-manual" class="add-subview">
+        <div class="panel-card">
+          <h2 class="panel-title">✏️ レシピを手動で登録</h2>
+          <p class="panel-desc">URLやメモがなくても、直接入力して登録できます。</p>
+          <form onsubmit="submitManualTabForm(event)">
+            <div class="form-group">
+              <label>レシピ名 *</label>
+              <input id="mName" required placeholder="例：まいにちのTKG">
+            </div>
+            <div class="form-group">
+              <label>情報源</label>
+              <input id="mSource" placeholder="例：クックパッド / YouTube / クラシル">
+            </div>
+            <div class="form-group">
+              <label>URL（サムネイル表示・LINE共有用）</label>
+              <input id="mUrl" type="url" placeholder="https://...">
+            </div>
+            <div class="form-group">
+              <label>リピート回数</label>
+              <input id="mRepeat" type="number" min="0" value="0">
+            </div>
+            <div class="form-group">
+              <label>材料</label>
+              <textarea id="mIngredients" placeholder="材料と分量を入力..."></textarea>
+            </div>
+            <div class="form-group">
+              <label>作り方</label>
+              <textarea id="mSteps" placeholder="手順を入力..."></textarea>
+            </div>
+            <button type="submit" class="btn-primary btn-full">レシピを登録する</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 設定・バックアップタブ -->
+  <section id="tab-settings" class="tab-view">
+    <div class="panel-container">
+      <div class="panel-card">
+        <h2 class="panel-title">💾 データのバックアップ（JSON）</h2>
+        <div class="stat-row">
+          <span>現在の保存件数</span>
+          <strong id="settingsCount">0件</strong>
+        </div>
+        <p class="panel-desc">
+          レシピはすべてお使いのスマホ（ブラウザ内）にのみ保存されます。機種変更やキャッシュ消去に備えて、JSON形式でバックアップを保存できます（iPhoneの「ファイル」アプリやクラウドストレージへの保存を想定しています）。
+        </p>
+        <div class="action-col">
+          <button type="button" class="btn-primary btn-full" onclick="exportBackupJson()">⬇️ JSONバックアップを保存</button>
+          <button type="button" class="btn-secondary btn-full" onclick="triggerImportFile()">⬆️ JSONバックアップから読み込む</button>
+          <input id="backupFileInput" type="file" accept=".json,application/json" style="display:none;" onchange="handleBackupFile(event)">
+        </div>
+        <div class="radio-row" style="margin-top:12px;">
+          <label><input type="radio" name="importMode" value="merge" checked> 既存のレシピに追加（重複URL/名前はスキップ）</label>
+          <label><input type="radio" name="importMode" value="replace"> すべて上書きして復元</label>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <h2 class="panel-title">🔄 初期データにリセット</h2>
+        <p class="panel-desc">
+          現在のデータを消して、初期サンプル（「まいにちのTKG」）だけの状態に戻します。必要に応じて先にバックアップを取ってください。
+        </p>
+        <button type="button" class="btn-danger-outline" onclick="askResetData()">初期データにリセット</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ヘルプタブ -->
+  <section id="tab-help" class="tab-view">
+    <div class="panel-container">
+      <div class="panel-card">
+        <span class="badge-note">おすすめ！</span>
+        <h2 class="panel-title">✨ 生成AIでレシピを爆速登録する方法</h2>
+        <ol class="help-steps">
+          <li>下の「プロンプトをコピー」をタップします。</li>
+          <li>Gemini や ChatGPT などを開き、コピーした文章と一緒に<strong>レシピのURL・メモ、または写真／スクリーンショット</strong>（雑誌・料理本・Instagram・手書きメモなど）を添付して送信します。</li>
+          <li>返ってきた JSON をコピーします。</li>
+          <li>このアプリの<strong>「✨ 追加」タブ</strong>に貼り付け、「レシピに追加する」を押すと登録完了です。</li>
+        </ol>
+        <pre id="aiPromptHelp" class="prompt-box" style="margin-top:12px;"></pre>
+        <button type="button" class="btn-primary btn-full" onclick="copyAiPrompt()">プロンプトをコピー</button>
+      </div>
+
+      <div class="panel-card">
+        <h2 class="panel-title">🍳 調理中に便利な機能</h2>
+        <ul class="help-list">
+          <li><strong>調理モード（スリープ防止）</strong>：レシピ詳細画面のスイッチをONにすると、調理中に画面が暗くなったりロックされたりするのを防ぎます。別アプリから戻っても維持されます（詳細画面を閉じると自動解除）。</li>
+          <li><strong>URLを開く / LINEで送る</strong>：URLを登録しているレシピだけ、元のページを開くボタンとLINEで共有するボタンが表示されます。</li>
+          <li><strong>作った！(+1)</strong>：調理するたびにタップするとリピート回数が増え、一覧の「リピート回数順」でよく作る定番メニューが上に出ます。</li>
+        </ul>
+      </div>
+
+      <div class="panel-card">
+        <h2 class="panel-title">📱 ホーム画面に追加してアプリ感覚で使う</h2>
+        <ul class="help-list">
+          <li><strong>iPhone（Safari）</strong>：画面下の共有ボタン →「ホーム画面に追加」を選択すると、アイコンからすぐ開けます。</li>
+          <li><strong>Android（Chrome）</strong>：右上のメニュー（︙）→「ホーム画面に追加」または「アプリをインストール」を選択します。</li>
+          <li>データはお使いの端末ごとに保存されます。外部サーバーには送信されません。</li>
+        </ul>
+      </div>
+
+      <div class="panel-card">
+        <h2 class="panel-title">💾 バックアップ・復元について</h2>
+        <p class="panel-desc" style="margin-bottom:0;">
+          「設定」タブから JSON ファイルでバックアップの保存・復元ができます。iPhone の場合は<strong>「ファイル」アプリ</strong>や iCloud Drive など、Android の場合は「ダウンロード」フォルダ等に保存しておくのがおすすめです。ブラウザの履歴やサイトデータを消去するとレシピも消えるため、定期的なバックアップをおすすめします。
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 下部タブナビ -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="recipes" onclick="switchTab('recipes')">
+      <span class="nav-icon">📖</span>
+      <span>レシピ</span>
+    </button>
+    <button class="nav-btn" data-tab="ai" onclick="switchTab('ai')">
+      <span class="nav-icon">✨</span>
+      <span>追加</span>
+    </button>
+    <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
+      <span class="nav-icon">⚙️</span>
+      <span>設定</span>
+    </button>
+    <button class="nav-btn" data-tab="help" onclick="switchTab('help')">
+      <span class="nav-icon">❓</span>
+      <span>ヘルプ</span>
+    </button>
+  </nav>
+
+  <!-- 詳細モーダル -->
+  <div id="detailModal" class="modal-backdrop" onclick="closeOnBackdrop(event, 'detailModal')">
+    <div class="modal" id="detailContent"></div>
+  </div>
+
+  <!-- 追加・編集モーダル -->
+  <div id="formModal" class="modal-backdrop" onclick="closeOnBackdrop(event, 'formModal')">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title" id="formTitle">レシピを追加</h2>
+        <button class="close-btn" onclick="closeModal('formModal')">×</button>
+      </div>
+      <form onsubmit="submitForm(event)">
+        <input type="hidden" id="editId">
+        <div class="form-group">
+          <label>レシピ名 *</label>
+          <input id="fName" required placeholder="例：まいにちのTKG">
+        </div>
+        <div class="form-group">
+          <label>情報源</label>
+          <input id="fSource" placeholder="例：クックパッド / YouTube / クラシル">
+        </div>
+        <div class="form-group">
+          <label>URL（サムネイル表示・LINE共有用）</label>
+          <input id="fUrl" type="url" placeholder="https://...">
+        </div>
+        <div class="form-group">
+          <label>リピート回数</label>
+          <input id="fRepeat" type="number" min="0" value="0">
+        </div>
+        <div class="form-group">
+          <label>材料</label>
+          <textarea id="fIngredients" placeholder="材料と分量を入力..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>作り方</label>
+          <textarea id="fSteps" placeholder="手順を入力..."></textarea>
+        </div>
+        <div class="action-row">
+          <button type="submit" class="btn-primary" id="saveBtn">保存する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 削除確認モーダル -->
+  <div id="confirmModal" class="modal-backdrop confirm-backdrop" onclick="closeOnBackdrop(event, 'confirmModal')">
+    <div class="confirm-modal">
+      <p class="confirm-message" id="confirmMessage">このレシピを削除しますか？</p>
+      <div class="confirm-actions">
+        <button type="button" class="btn-secondary" onclick="closeModal('confirmModal')">いいえ</button>
+        <button type="button" class="btn-danger-solid" onclick="executeConfirmAction()">はい</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 通知トースト -->
+  <div id="toast" class="toast"></div>
+
+  <script>
+    var STORAGE_KEY = 'my_recipe_portal_v1';
+    var DEFAULT_RECIPES = [
+      {
+        id: 'initial-tkg-001',
+        name: 'まいにちのTKG',
+        source: 'クックパッド',
+        url: '',
+        repeatCount: 0,
+        ingredients: '【1人分】\n・温かいごはん：茶碗1杯\n・生卵：1個\n・お好みの調味料（しょうゆ・白だし・ごま油など）：適量',
+        steps: '1. 温かいごはんを茶碗によそう。\n2. 卵を割り入れて、お好みの調味料をかけて混ぜる。\n（※公開時にクックパッドのURLに差し替え予定です）',
+        imageUrl: '',
+        createdAt: '2026-12-18T00:00:00.000Z'
+      }
+    ];
+
+    var AI_PROMPT_TEMPLATE = [
+      '以下のURL・文章・メモ、または添付した写真・スクリーンショットからレシピ情報を読み取り、「マイレシピポータル」に登録するためのJSONだけをコードブロックで出力してください。',
+      '',
+      '【出力ルール】',
+      '- キー名は必ず name, source, url, ingredients, steps, repeatCount にする',
+      '- ingredients と steps は改行（\\n）で区切った文字列にする',
+      '- repeatCount は 0 にする',
+      '- 複数のレシピがある場合は JSON 配列 [ { ... }, { ... } ] で出力する',
+      '- 写真・スクショから読み取る場合、読み取れる情報をできるだけ正確に書き起こす。見えない項目は空文字 "" にする',
+      '- URLが元データにない場合は url を空文字 "" にする',
+      '- source はサイト名・雑誌名・SNSアカウント名など（例：クックパッド / YouTube / 料理本 / Instagram (@xxx)）。不明なら空文字 "" にする',
+      '- 説明文は省き、JSONコードブロックのみ出力する',
+      '',
+      '【出力形式の例】',
+      '```json',
+      '{',
+      '  "name": "レシピ名",',
+      '  "source": "クックパッド",',
+      '  "url": "https://...",',
+      '  "ingredients": "材料1：分量\\n材料2：分量",',
+      '  "steps": "1. 手順1\\n2. 手順2",',
+      '  "repeatCount": 0',
+      '}',
+      '```',
+      '',
+      '【読み取るレシピのURL・メモ（写真／スクショを添付する場合はこのまま送信してください）】'
+    ].join('\n');
+
+    var allRecipes = [];
+    var activeSource = 'すべて';
+    var currentTab = 'recipes';
+    var wakeLockSentinel = null;
+    var isCookingMode = false;
+    var pendingConfirmAction = null;
+    var toastTimer = null;
+
+    function generateId() {
+      if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+        return window.crypto.randomUUID();
+      }
+      return 'r_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message) {
+      var el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = message;
+      el.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(function() {
+        el.classList.remove('show');
+      }, 2800);
+    }
+
+    function syncHeaderOffset() {
+      var header = document.getElementById('appHeader');
+      if (header) {
+        document.body.style.paddingTop = header.offsetHeight + 'px';
+      }
+    }
+
+    function loadFromStorage() {
+      try {
+        var raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          allRecipes = DEFAULT_RECIPES.map(function(r) { return Object.assign({}, r); });
+          saveToStorage();
+          return;
+        }
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          allRecipes = parsed.map(normalizeRecipe).filter(Boolean);
+        } else if (parsed && Array.isArray(parsed.recipes)) {
+          allRecipes = parsed.recipes.map(normalizeRecipe).filter(Boolean);
+        } else {
+          allRecipes = DEFAULT_RECIPES.map(function(r) { return Object.assign({}, r); });
+        }
+      } catch (e) {
+        allRecipes = DEFAULT_RECIPES.map(function(r) { return Object.assign({}, r); });
+      }
+    }
+
+    function saveToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          version: 1,
+          app: 'my-recipe-portal',
+          updatedAt: new Date().toISOString(),
+          recipes: allRecipes
+        }));
+      } catch (e) {
+        alert('保存に失敗しました（端末の保存容量が不足している可能性があります）');
+      }
+      var countEl = document.getElementById('settingsCount');
+      if (countEl) countEl.textContent = allRecipes.length + '件';
+    }
+
+    function normalizeRecipe(item) {
+      if (!item || typeof item !== 'object') return null;
+      var name = String(item.name || item['レシピ名'] || '').trim();
+      if (!name) return null;
+
+      var ingredients = item.ingredients !== undefined ? item.ingredients : (item['材料'] || '');
+      var steps = item.steps !== undefined ? item.steps : (item['作り方'] || '');
+      if (Array.isArray(ingredients)) ingredients = ingredients.join('\n');
+      if (Array.isArray(steps)) steps = steps.join('\n');
+
+      var url = String(item.url || item['URL'] || '').trim();
+      var imageUrl = String(item.imageUrl || item.image || '').trim();
+
+      return {
+        id: String(item.id || generateId()),
+        name: name,
+        source: String(item.source || item['情報源'] || '').trim(),
+        url: /^https?:\/\//i.test(url) ? url : '',
+        repeatCount: Math.max(0, Number(item.repeatCount !== undefined ? item.repeatCount : (item['リピート回数'] || 0)) || 0),
+        ingredients: String(ingredients || ''),
+        steps: String(steps || ''),
+        imageUrl: /^https?:\/\//i.test(imageUrl) ? imageUrl : '',
+        createdAt: String(item.createdAt || new Date().toISOString())
+      };
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      var views = document.querySelectorAll('.tab-view');
+      for (var i = 0; i < views.length; i++) {
+        views[i].classList.remove('active');
+      }
+      var target = document.getElementById('tab-' + tab);
+      if (target) target.classList.add('active');
+
+      var navBtns = document.querySelectorAll('.nav-btn');
+      for (var j = 0; j < navBtns.length; j++) {
+        navBtns[j].classList.toggle('active', navBtns[j].dataset.tab === tab);
+      }
+
+      document.getElementById('headerSearchWrap').style.display = tab === 'recipes' ? 'block' : 'none';
+
+
+      if (tab === 'settings') {
+        document.getElementById('settingsCount').textContent = allRecipes.length + '件';
+      }
+      window.scrollTo(0, 0);
+      syncHeaderOffset();
+    }
+
+    function extractYouTubeId(url) {
+      if (!url) return '';
+      var patterns = [
+        /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/|youtube\.com\/embed\/)([A-Za-z0-9_-]{11})/,
+        /[?&]v=([A-Za-z0-9_-]{11})/
+      ];
+      for (var i = 0; i < patterns.length; i++) {
+        var m = url.match(patterns[i]);
+        if (m && m[1]) return m[1];
+      }
+      return '';
+    }
+
+    function getDomain(url) {
+      try {
+        return new URL(url).hostname;
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function buildLineShareUrl(recipe) {
+      var shareText = (recipe.name ? recipe.name + '\n' : '') + recipe.url;
+      return 'https://line.me/R/share?text=' + encodeURIComponent(shareText);
+    }
+
+    function buildFallbackInner(url) {
+      var domain = getDomain(url);
+      var favicon = domain ? 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(domain) + '&sz=64' : '';
+      return '<div class="thumb-fallback">' +
+        (favicon ? '<img src="' + favicon + '" alt="">' : '') +
+        '<span>' + escapeHtml(domain || 'レシピページ') + '</span>' +
+        '</div>';
+    }
+
+    function buildThumbnailHtml(recipe) {
+      var url = recipe.url;
+      if (!url || !/^https?:\/\//i.test(url)) return '';
+      var safeUrl = escapeHtml(url);
+      var ytId = extractYouTubeId(url);
+
+      if (ytId) {
+        var ytThumb = 'https://img.youtube.com/vi/' + ytId + '/mqdefault.jpg';
+        return '<a class="thumb-link" href="' + safeUrl + '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">' +
+          '<img class="thumb-img" src="' + ytThumb + '" alt="サムネイル" loading="lazy" onerror="handleImgError(this, \'' + safeUrl + '\')">' +
+          '<span class="thumb-badge">▶ ブラウザで開く ↗</span>' +
+          '</a>';
+      }
+
+      if (recipe.imageUrl) {
+        return '<a class="thumb-link" href="' + safeUrl + '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">' +
+          '<img class="thumb-img" src="' + escapeHtml(recipe.imageUrl) + '" alt="サムネイル" loading="lazy" onerror="handleImgError(this, \'' + safeUrl + '\')">' +
+          '<span class="thumb-badge">🌐 URLを開く ↗</span>' +
+          '</a>';
+      }
+
+      return '<a class="thumb-link" href="' + safeUrl + '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">' +
+        buildFallbackInner(url) +
+        '<span class="thumb-badge">🌐 URLを開く ↗</span>' +
+        '</a>';
+    }
+
+    function handleImgError(imgEl, url) {
+      var parent = imgEl.parentElement;
+      if (!parent) return;
+      parent.innerHTML = buildFallbackInner(url) + '<span class="thumb-badge">🌐 URLを開く ↗</span>';
+    }
+
+    function renderFilters() {
+      var sources = ['すべて'];
+      allRecipes.forEach(function(r) {
+        if (r.source && r.source !== '-' && sources.indexOf(r.source) === -1) {
+          sources.push(r.source);
+        }
+      });
+      if (sources.indexOf(activeSource) === -1) {
+        activeSource = 'すべて';
+      }
+      var bar = document.getElementById('filterBar');
+      bar.innerHTML = sources.map(function(s) {
+        return '<button class="chip ' + (s === activeSource ? 'active' : '') + '" data-source="' + escapeHtml(s) + '" onclick="setSource(this.dataset.source)">' + escapeHtml(s) + '</button>';
+      }).join('');
+    }
+
+    function setSource(src) {
+      activeSource = src;
+      renderFilters();
+      renderList();
+    }
+
+    function renderList() {
+      var q = document.getElementById('searchInput').value.trim().toLowerCase();
+      var sort = document.getElementById('sortSelect').value;
+
+      var list = allRecipes.filter(function(r) {
+        if (activeSource !== 'すべて' && r.source !== activeSource) return false;
+        if (!q) return true;
+        return (r.name + ' ' + r.ingredients + ' ' + r.steps + ' ' + r.source).toLowerCase().indexOf(q) !== -1;
+      });
+
+      if (sort === 'repeat') {
+        list = list.slice().sort(function(a, b) { return b.repeatCount - a.repeatCount; });
+      } else if (sort === 'newest') {
+        list = list.slice().sort(function(a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
+      }
+
+      document.getElementById('countText').textContent = list.length + '件のレシピ';
+      var container = document.getElementById('recipeList');
+
+      if (!list.length) {
+        container.innerHTML = '<div class="empty-state">該当するレシピが見つかりませんでした</div>';
+        return;
+      }
+
+      container.innerHTML = list.map(function(r) {
+        return '<article class="card" data-id="' + escapeHtml(r.id) + '" onclick="openDetail(this.dataset.id)">' +
+          buildThumbnailHtml(r) +
+          '<div class="card-body">' +
+          '<h2 class="card-title">' + escapeHtml(r.name) + '</h2>' +
+          '<div class="card-meta">' +
+          '<span class="source-tag">' + escapeHtml(r.source || '未設定') + '</span>' +
+          '<span>作った回数: <strong>' + r.repeatCount + '</strong>回</span>' +
+          '</div>' +
+          '<p class="card-preview">' + escapeHtml(r.ingredients.replace(/\n/g, ' ')) + '</p>' +
+          '</div></article>';
+      }).join('');
+    }
+
+    function findRecipe(id) {
+      for (var i = 0; i < allRecipes.length; i++) {
+        if (allRecipes[i].id === id) return allRecipes[i];
+      }
+      return null;
+    }
+
+    function openDetail(id) {
+      var r = findRecipe(id);
+      if (!r) return;
+
+      var hasUrl = r.url && /^https?:\/\//i.test(r.url);
+      var modal = document.getElementById('detailContent');
+      modal.innerHTML = '<div class="modal-header">' +
+        '<div>' +
+        '<h2 class="modal-title">' + escapeHtml(r.name) + '</h2>' +
+        '<div class="card-meta" style="margin-top:6px;">' +
+        '<span class="source-tag">' + escapeHtml(r.source || '未設定') + '</span>' +
+        '<span>作った回数: <strong id="detailRepeat">' + r.repeatCount + '</strong>回</span>' +
+        '</div>' +
+        '</div>' +
+        '<button class="close-btn" onclick="closeModal(\'detailModal\')">×</button>' +
+        '</div>' +
+        (hasUrl ? buildThumbnailHtml(r) : '') +
+        (hasUrl ? '<div class="url-actions">' +
+          '<a class="browser-btn" href="' + escapeHtml(r.url) + '" target="_blank" rel="noopener noreferrer">🌐 URLを開く ↗</a>' +
+          '<a class="line-share-btn" href="' + escapeHtml(buildLineShareUrl(r)) + '" target="_blank" rel="noopener noreferrer">💬 LINEで送る</a>' +
+          '</div>' : '') +
+        '<div class="cooking-mode-bar">' +
+        '<div class="cooking-mode-info">' +
+        '<span class="cooking-mode-title">🍳 調理モード</span>' +
+        '<span id="cookingModeSub" class="cooking-mode-sub' + (isCookingMode ? ' active' : '') + '">' + (isCookingMode ? '画面を常時点灯中（スリープ防止）' : 'ONで画面の自動ロックを防止') + '</span>' +
+        '</div>' +
+        '<label class="switch">' +
+        '<input type="checkbox" id="cookingModeToggle"' + (isCookingMode ? ' checked' : '') + ' onchange="toggleCookingMode(this.checked)">' +
+        '<span class="slider"></span>' +
+        '</label>' +
+        '</div>' +
+        '<div class="action-row">' +
+        '<button class="btn-primary" data-id="' + escapeHtml(r.id) + '" onclick="handleRepeat(this.dataset.id)">🍳 作った！(+1)</button>' +
+        '<button class="btn-secondary" data-id="' + escapeHtml(r.id) + '" onclick="openFormModal(this.dataset.id)">✏️ 編集</button>' +
+        '</div>' +
+        '<div class="section-label">材料</div>' +
+        '<pre class="pre-text">' + escapeHtml(r.ingredients || '（記載なし）') + '</pre>' +
+        '<div class="section-label">作り方</div>' +
+        '<pre class="pre-text">' + escapeHtml(r.steps || '（記載なし）') + '</pre>' +
+        '<div class="danger-zone">' +
+        '<button type="button" class="btn-danger-outline" data-id="' + escapeHtml(r.id) + '" onclick="askDeleteRecipe(this.dataset.id)">🗑️ レシピを削除</button>' +
+        '</div>';
+      document.getElementById('detailModal').classList.add('open');
+    }
+
+    function handleRepeat(id) {
+      var r = findRecipe(id);
+      if (!r) return;
+      r.repeatCount += 1;
+      saveToStorage();
+      var el = document.getElementById('detailRepeat');
+      if (el) el.textContent = r.repeatCount;
+      renderList();
+      showToast('作った回数を更新しました（' + r.repeatCount + '回）');
+    }
+
+    function openFormModal(id) {
+      closeModal('detailModal');
+      var r = id ? findRecipe(id) : null;
+      document.getElementById('formTitle').textContent = r ? 'レシピを編集' : 'レシピを追加';
+      document.getElementById('editId').value = r ? r.id : '';
+      document.getElementById('fName').value = r ? r.name : '';
+      document.getElementById('fSource').value = r ? r.source : '';
+      document.getElementById('fUrl').value = r ? r.url : '';
+      document.getElementById('fRepeat').value = r ? r.repeatCount : 0;
+      document.getElementById('fIngredients').value = r ? r.ingredients : '';
+      document.getElementById('fSteps').value = r ? r.steps : '';
+      document.getElementById('formModal').classList.add('open');
+    }
+
+    function submitForm(e) {
+      e.preventDefault();
+      var editId = document.getElementById('editId').value;
+      var payload = normalizeRecipe({
+        id: editId || generateId(),
+        name: document.getElementById('fName').value.trim(),
+        source: document.getElementById('fSource').value.trim(),
+        url: document.getElementById('fUrl').value.trim(),
+        repeatCount: Number(document.getElementById('fRepeat').value) || 0,
+        ingredients: document.getElementById('fIngredients').value,
+        steps: document.getElementById('fSteps').value,
+        imageUrl: editId && findRecipe(editId) ? findRecipe(editId).imageUrl : '',
+        createdAt: editId && findRecipe(editId) ? findRecipe(editId).createdAt : new Date().toISOString()
+      });
+      if (!payload) return;
+
+      if (editId) {
+        for (var i = 0; i < allRecipes.length; i++) {
+          if (allRecipes[i].id === editId) {
+            allRecipes[i] = payload;
+            break;
+          }
+        }
+      } else {
+        allRecipes.push(payload);
+      }
+
+      saveToStorage();
+      closeModal('formModal');
+      renderFilters();
+      renderList();
+      showToast(editId ? 'レシピを保存しました' : 'レシピを登録しました');
+    }
+
+    function askDeleteRecipe(id) {
+      document.getElementById('confirmMessage').textContent = 'このレシピを削除しますか？';
+      pendingConfirmAction = function() {
+        allRecipes = allRecipes.filter(function(r) { return r.id !== id; });
+        saveToStorage();
+        closeModal('confirmModal');
+        closeModal('detailModal');
+        renderFilters();
+        renderList();
+        showToast('レシピを削除しました。');
+      };
+      document.getElementById('confirmModal').classList.add('open');
+    }
+
+    function askResetData() {
+      document.getElementById('confirmMessage').textContent = '現在のレシピをすべて消して初期データに戻しますか？';
+      pendingConfirmAction = function() {
+        allRecipes = DEFAULT_RECIPES.map(function(r) { return Object.assign({}, r); });
+        saveToStorage();
+        closeModal('confirmModal');
+        renderFilters();
+        renderList();
+        showToast('初期データにリセットしました');
+      };
+      document.getElementById('confirmModal').classList.add('open');
+    }
+
+    function executeConfirmAction() {
+      if (typeof pendingConfirmAction === 'function') {
+        var fn = pendingConfirmAction;
+        pendingConfirmAction = null;
+        fn();
+      }
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+      if (id === 'confirmModal') {
+        pendingConfirmAction = null;
+      }
+      if (id === 'detailModal' && isCookingMode) {
+        isCookingMode = false;
+        releaseWakeLock();
+      }
+    }
+
+    function closeOnBackdrop(e, id) {
+      if (e.target.id === id) closeModal(id);
+    }
+
+    /* 調理モード（Screen Wake Lock API） */
+    function updateCookingModeUI(statusText, statusClass) {
+      var toggle = document.getElementById('cookingModeToggle');
+      var sub = document.getElementById('cookingModeSub');
+      if (toggle) toggle.checked = isCookingMode;
+      if (sub) {
+        sub.textContent = statusText || (isCookingMode ? '画面を常時点灯中（スリープ防止）' : 'ONで画面の自動ロックを防止');
+        sub.className = 'cooking-mode-sub' + (statusClass ? ' ' + statusClass : (isCookingMode ? ' active' : ''));
+      }
+    }
+
+    async function requestWakeLock() {
+      if (!('wakeLock' in navigator)) {
+        isCookingMode = false;
+        updateCookingModeUI('お使いのブラウザはスリープ防止に非対応です', 'error');
+        return;
+      }
+      try {
+        wakeLockSentinel = await navigator.wakeLock.request('screen');
+        updateCookingModeUI('画面を常時点灯中（スリープ防止）', 'active');
+        wakeLockSentinel.addEventListener('release', function() {
+          wakeLockSentinel = null;
+          if (!isCookingMode) {
+            updateCookingModeUI('ONで画面の自動ロックを防止', '');
+          }
+        });
+      } catch (err) {
+        isCookingMode = false;
+        wakeLockSentinel = null;
+        updateCookingModeUI('スリープ防止を開始できませんでした (' + (err.name || 'Error') + ')', 'error');
+      }
+    }
+
+    async function releaseWakeLock() {
+      if (wakeLockSentinel) {
+        try { await wakeLockSentinel.release(); } catch (e) {}
+        wakeLockSentinel = null;
+      }
+      updateCookingModeUI('ONで画面の自動ロックを防止', '');
+    }
+
+    function toggleCookingMode(enabled) {
+      isCookingMode = Boolean(enabled);
+      if (isCookingMode) {
+        requestWakeLock();
+      } else {
+        releaseWakeLock();
+      }
+    }
+
+    document.addEventListener('visibilitychange', function() {
+      if (isCookingMode && document.visibilityState === 'visible' && !wakeLockSentinel) {
+        requestWakeLock();
+      }
+    });
+
+    function switchAddMode(mode) {
+      var btns = document.querySelectorAll('.seg-btn');
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].classList.toggle('active', btns[i].dataset.addmode === mode);
+      }
+      var aiView = document.getElementById('addMode-ai');
+      var manualView = document.getElementById('addMode-manual');
+      if (aiView) aiView.classList.toggle('active', mode === 'ai');
+      if (manualView) manualView.classList.toggle('active', mode === 'manual');
+    }
+
+    function submitManualTabForm(e) {
+      e.preventDefault();
+      var payload = normalizeRecipe({
+        id: generateId(),
+        name: document.getElementById('mName').value.trim(),
+        source: document.getElementById('mSource').value.trim(),
+        url: document.getElementById('mUrl').value.trim(),
+        repeatCount: Number(document.getElementById('mRepeat').value) || 0,
+        ingredients: document.getElementById('mIngredients').value,
+        steps: document.getElementById('mSteps').value,
+        imageUrl: '',
+        createdAt: new Date().toISOString()
+      });
+      if (!payload) return;
+
+      allRecipes.push(payload);
+      saveToStorage();
+      renderFilters();
+      renderList();
+
+      document.getElementById('mName').value = '';
+      document.getElementById('mSource').value = '';
+      document.getElementById('mUrl').value = '';
+      document.getElementById('mRepeat').value = '0';
+      document.getElementById('mIngredients').value = '';
+      document.getElementById('mSteps').value = '';
+
+      showToast('レシピを登録しました');
+      switchTab('recipes');
+    }
+
+    /* AI取り込み */
+    function parseAiInput(raw) {
+      var text = String(raw || '').trim();
+      if (!text) throw new Error('テキストが入力されていません');
+
+      var fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+      if (fenced && fenced[1]) {
+        text = fenced[1].trim();
+      }
+
+      var data = JSON.parse(text);
+      var arr = [];
+      if (Array.isArray(data)) {
+        arr = data;
+      } else if (data && Array.isArray(data.recipes)) {
+        arr = data.recipes;
+      } else if (data && typeof data === 'object') {
+        arr = [data];
+      }
+
+      var normalized = arr.map(normalizeRecipe).filter(Boolean);
+      if (!normalized.length) {
+        throw new Error('有効なレシピ（name 必須）が見つかりませんでした');
+      }
+      return normalized;
+    }
+
+    function previewAiImport() {
+      var area = document.getElementById('aiPreviewArea');
+      try {
+        var parsed = parseAiInput(document.getElementById('aiJsonInput').value);
+        area.style.display = 'block';
+        area.innerHTML = '<strong>' + parsed.length + '件のレシピを読み取れました：</strong><ul>' +
+          parsed.map(function(r) {
+            return '<li>' + escapeHtml(r.name) + (r.source ? '（' + escapeHtml(r.source) + '）' : '') + '</li>';
+          }).join('') +
+          '</ul>';
+      } catch (err) {
+        area.style.display = 'block';
+        area.innerHTML = '<strong style="color:#DC2626;">読み取りエラー：</strong>' + escapeHtml(err.message);
+      }
+    }
+
+    function executeAiImport() {
+      var area = document.getElementById('aiPreviewArea');
+      try {
+        var parsed = parseAiInput(document.getElementById('aiJsonInput').value);
+        var added = 0;
+        var skipped = 0;
+        parsed.forEach(function(r) {
+          var dup = allRecipes.some(function(ex) {
+            return (r.url && ex.url === r.url) || ex.name === r.name;
+          });
+          if (dup) {
+            skipped += 1;
+          } else {
+            r.id = generateId();
+            allRecipes.push(r);
+            added += 1;
+          }
+        });
+        saveToStorage();
+        renderFilters();
+        renderList();
+        document.getElementById('aiJsonInput').value = '';
+        area.style.display = 'none';
+        var msg = added > 0
+          ? (added + '件のレシピを登録しました' + (skipped ? '（重複' + skipped + '件スキップ）' : ''))
+          : '重複するレシピのため追加しませんでした';
+        showToast(msg);
+        if (added > 0) switchTab('recipes');
+      } catch (err) {
+        area.style.display = 'block';
+        area.innerHTML = '<strong style="color:#DC2626;">読み取りエラー：</strong>' + escapeHtml(err.message);
+      }
+    }
+
+    function copyAiPrompt() {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(AI_PROMPT_TEMPLATE).then(function() {
+          showToast('プロンプトをコピーしました');
+        }).catch(function() {
+          fallbackCopy(AI_PROMPT_TEMPLATE);
+        });
+      } else {
+        fallbackCopy(AI_PROMPT_TEMPLATE);
+      }
+    }
+
+    function fallbackCopy(text) {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('プロンプトをコピーしました');
+      } catch (e) {
+        alert('コピーできませんでした。長押しして選択・コピーしてください。');
+      }
+      document.body.removeChild(ta);
+    }
+
+    /* JSONバックアップ＆復元 */
+    function exportBackupJson() {
+      var now = new Date();
+      var stamp = now.getFullYear() + '-' +
+        String(now.getMonth() + 1).padStart(2, '0') + '-' +
+        String(now.getDate()).padStart(2, '0');
+      var payload = JSON.stringify({
+        version: 1,
+        app: 'my-recipe-portal',
+        exportedAt: now.toISOString(),
+        recipes: allRecipes
+      }, null, 2);
+
+      var blob = new Blob([payload], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'my-recipes-' + stamp + '.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+      showToast('JSONバックアップを保存しました');
+    }
+
+    function triggerImportFile() {
+      var input = document.getElementById('backupFileInput');
+      input.value = '';
+      input.click();
+    }
+
+    function handleBackupFile(e) {
+      var file = e.target.files && e.target.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function(evt) {
+        try {
+          var parsed = parseAiInput(evt.target.result);
+          var modeEl = document.querySelector('input[name="importMode"]:checked');
+          var mode = modeEl ? modeEl.value : 'merge';
+
+          if (mode === 'replace') {
+            allRecipes = parsed;
+            saveToStorage();
+            renderFilters();
+            renderList();
+            showToast(parsed.length + '件で復元しました');
+          } else {
+            var added = 0;
+            var skipped = 0;
+            parsed.forEach(function(r) {
+              var dup = allRecipes.some(function(ex) {
+                return (r.url && ex.url === r.url) || ex.name === r.name;
+              });
+              if (dup) {
+                skipped += 1;
+              } else {
+                r.id = generateId();
+                allRecipes.push(r);
+                added += 1;
+              }
+            });
+            saveToStorage();
+            renderFilters();
+            renderList();
+            showToast(added + '件を追加しました' + (skipped ? '（重複' + skipped + '件スキップ）' : ''));
+          }
+        } catch (err) {
+          alert('JSONファイルの読み込みに失敗しました: ' + err.message);
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    /* 初期化 */
+    document.getElementById('aiPromptQuick').textContent = AI_PROMPT_TEMPLATE;
+    document.getElementById('aiPromptHelp').textContent = AI_PROMPT_TEMPLATE;
+    window.addEventListener('resize', syncHeaderOffset);
+    window.addEventListener('orientationchange', syncHeaderOffset);
+
+    loadFromStorage();
+    renderFilters();
+    renderList();
+    syncHeaderOffset();
+  </script>
+</body>
+</html>
