@@ -843,6 +843,16 @@
       cursor: pointer;
     }
 
+    .shimmer {
+      background: linear-gradient(90deg, #FFF7ED 25%, #FFEDD5 50%, #FFF7ED 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
     .stat-row {
       display: flex;
       justify-content: space-between;
@@ -979,6 +989,14 @@
       </div>
 
       <div class="panel-card">
+        <h2 class="panel-title">🖼️ サムネイル画像キャッシュ</h2>
+        <p class="panel-desc">
+          一度取得したWebレシピのサムネイルURLは端末内に保存され、次回から通信を節約します。画像が古い・表示されない場合はこちらからリセットできます。
+        </p>
+        <button type="button" class="btn-secondary btn-full" onclick="clearOgpCache()">サムネイルキャッシュをクリア</button>
+      </div>
+
+      <div class="panel-card">
         <h2 class="panel-title">🔄 初期データにリセット</h2>
         <p class="panel-desc">
           現在のデータを消して、初期サンプル（「まいにちのTKG」）だけの状態に戻します。必要に応じて先にバックアップを取ってください。
@@ -1112,6 +1130,14 @@
 
   <script>
     var STORAGE_KEY = 'my_recipe_portal_v1';
+    // Cloudflare Workers の URL をここに入力すると、Webレシピのサムネイルを自動取得します
+    // 例: 'https://my-recipe-ogp.your-subdomain.workers.dev'（末尾スラッシュなし）
+    var OGP_PROXY_URL = 'https://my-recipe-ogp.okashivery.workers.dev';
+    var OGP_CACHE_KEY = 'my_recipe_portal_ogp_cache_v1';
+    var OGP_TTL_HIT_MS = 7 * 24 * 60 * 60 * 1000;   // 成功時7日キャッシュ
+    var OGP_TTL_MISS_MS = 24 * 60 * 60 * 1000;      // 未取得時1日キャッシュ
+    var ogpMemoryCache = null;
+    var ogpInFlight = {};
     var DEFAULT_RECIPES = [
       {
         id: 'initial-tkg-001',
@@ -1317,6 +1343,90 @@
         '</div>';
     }
 
+    function loadOgpCache() {
+      if (ogpMemoryCache) return ogpMemoryCache;
+      try {
+        var raw = localStorage.getItem(OGP_CACHE_KEY);
+        ogpMemoryCache = raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        ogpMemoryCache = {};
+      }
+      return ogpMemoryCache;
+    }
+
+    function saveOgpCache() {
+      try {
+        localStorage.setItem(OGP_CACHE_KEY, JSON.stringify(ogpMemoryCache || {}));
+      } catch (e) {}
+    }
+
+    function getCachedOgp(url) {
+      var cache = loadOgpCache();
+      var entry = cache[url];
+      if (!entry) return null;
+      var ttl = entry.imageUrl ? OGP_TTL_HIT_MS : OGP_TTL_MISS_MS;
+      if (Date.now() - (entry.ts || 0) > ttl) {
+        delete cache[url];
+        return null;
+      }
+      return entry;
+    }
+
+    function setCachedOgp(url, imageUrl) {
+      var cache = loadOgpCache();
+      cache[url] = { imageUrl: imageUrl || '', ts: Date.now() };
+      saveOgpCache();
+    }
+
+    function clearOgpCache() {
+      ogpMemoryCache = {};
+      try {
+        localStorage.removeItem(OGP_CACHE_KEY);
+      } catch (e) {}
+      renderList();
+      showToast('サムネイルキャッシュをクリアしました');
+    }
+
+    function applyOgpToElements(url, imageUrl) {
+      var nodes = document.querySelectorAll('.thumb-link[data-ogp-url]');
+      for (var i = 0; i < nodes.length; i++) {
+        var el = nodes[i];
+        if (el.getAttribute('data-ogp-url') !== url) continue;
+        el.classList.remove('shimmer');
+        if (imageUrl) {
+          el.innerHTML = '<img class="thumb-img" src="' + escapeHtml(imageUrl) + '" alt="サムネイル" loading="lazy" onerror="handleImgError(this, \'' + escapeHtml(url) + '\')">' +
+            '<span class="thumb-badge">🌐 URLを開く ↗</span>';
+        } else {
+          el.innerHTML = buildFallbackInner(url) + '<span class="thumb-badge">🌐 URLを開く ↗</span>';
+        }
+      }
+    }
+
+    function fetchOgpViaProxy(url) {
+      if (!OGP_PROXY_URL || !url) return;
+      if (ogpInFlight[url]) return;
+      ogpInFlight[url] = true;
+
+      var endpoint = OGP_PROXY_URL.replace(/\/$/, '') + '?url=' + encodeURIComponent(url);
+      fetch(endpoint, { method: 'GET' })
+        .then(function(res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        })
+        .then(function(data) {
+          var imgUrl = (data && data.imageUrl && /^https?:\/\//i.test(data.imageUrl)) ? data.imageUrl : '';
+          setCachedOgp(url, imgUrl);
+          applyOgpToElements(url, imgUrl);
+        })
+        .catch(function() {
+          setCachedOgp(url, '');
+          applyOgpToElements(url, '');
+        })
+        .finally(function() {
+          delete ogpInFlight[url];
+        });
+    }
+
     function buildThumbnailHtml(recipe) {
       var url = recipe.url;
       if (!url || !/^https?:\/\//i.test(url)) return '';
@@ -1338,6 +1448,27 @@
           '</a>';
       }
 
+      if (OGP_PROXY_URL) {
+        var cached = getCachedOgp(url);
+        if (cached) {
+          if (cached.imageUrl) {
+            return '<a class="thumb-link" data-ogp-url="' + safeUrl + '" href="' + safeUrl + '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">' +
+              '<img class="thumb-img" src="' + escapeHtml(cached.imageUrl) + '" alt="サムネイル" loading="lazy" onerror="handleImgError(this, \'' + safeUrl + '\')">' +
+              '<span class="thumb-badge">🌐 URLを開く ↗</span>' +
+              '</a>';
+          }
+          return '<a class="thumb-link" data-ogp-url="' + safeUrl + '" href="' + safeUrl + '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">' +
+            buildFallbackInner(url) +
+            '<span class="thumb-badge">🌐 URLを開く ↗</span>' +
+            '</a>';
+        }
+        fetchOgpViaProxy(url);
+        return '<a class="thumb-link shimmer" data-ogp-url="' + safeUrl + '" href="' + safeUrl + '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">' +
+          buildFallbackInner(url) +
+          '<span class="thumb-badge">🌐 URLを開く ↗</span>' +
+          '</a>';
+      }
+
       return '<a class="thumb-link" href="' + safeUrl + '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">' +
         buildFallbackInner(url) +
         '<span class="thumb-badge">🌐 URLを開く ↗</span>' +
@@ -1347,6 +1478,7 @@
     function handleImgError(imgEl, url) {
       var parent = imgEl.parentElement;
       if (!parent) return;
+      parent.classList.remove('shimmer');
       parent.innerHTML = buildFallbackInner(url) + '<span class="thumb-badge">🌐 URLを開く ↗</span>';
     }
 
