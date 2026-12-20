@@ -1141,8 +1141,7 @@
           <li><strong>STEP 2</strong>：Gemini や ChatGPT を開き、プロンプトを送信します（写真・スクショモードでは画像も一緒に添付）。</li>
           <li><strong>STEP 3</strong>：返ってきた JSON をコピーし、「✨ 追加」タブの STEP 3 に貼り付けて「レシピに追加する」を押せば完了です。</li>
         </ol>
-        <pre id="aiPromptHelp" class="prompt-box" style="margin-top:12px;"></pre>
-        <button type="button" class="btn-primary btn-full" onclick="copyAiPrompt()">プロンプトをコピー</button>
+        <button type="button" class="btn-primary btn-full" style="margin-top:12px;" onclick="switchTab('ai')">✨ 追加タブでプロンプトを作る</button>
       </div>
 
       <div class="panel-card">
@@ -1274,34 +1273,6 @@
         createdAt: '2026-12-20T00:00:00.000Z'
       }
     ];
-
-    var AI_PROMPT_TEMPLATE = [
-      '以下のURL・文章・メモ、または添付した写真・スクリーンショットからレシピ情報を読み取り、「マイレシピポータル」に登録するためのJSONだけをコードブロックで出力してください。',
-      '',
-      '【出力ルール】',
-      '- キー名は必ず name, source, url, ingredients, steps, repeatCount にする',
-      '- ingredients と steps は改行（\\n）で区切った文字列にする',
-      '- repeatCount は 0 にする',
-      '- 複数のレシピがある場合は JSON 配列 [ { ... }, { ... } ] で出力する',
-      '- 写真・スクショから読み取る場合、まず画像内の情報からWeb検索して不足項目を補う。見つからない部分のみ一般的な調理法で補完し「（※AIによる補完・目安）」と明記する。nameが空なら仮タイトルを付け、urlは実在確認できた場合のみ入れる（推測で作らない）',
-      '- URLが元データにない場合は url を空文字 "" にする',
-      '- source はサイト名・雑誌名・SNSアカウント名など（例：クックパッド / YouTube / 料理本 / Instagram (@xxx)）。不明なら空文字 "" にする',
-      '- 説明文は省き、JSONコードブロックのみ出力する',
-      '',
-      '【出力形式の例】',
-      '```json',
-      '{',
-      '  "name": "レシピ名",',
-      '  "source": "クックパッド",',
-      '  "url": "https://...",',
-      '  "ingredients": "材料1：分量\\n材料2：分量",',
-      '  "steps": "1. 手順1\\n2. 手順2",',
-      '  "repeatCount": 0',
-      '}',
-      '```',
-      '',
-      '【読み取るレシピのURL・メモ（写真／スクショを添付する場合はこのまま送信してください）】'
-    ].join('\n');
 
     var allRecipes = [];
     var activeSource = 'すべて';
@@ -2195,7 +2166,6 @@
 
     /* 初期化 */
     refreshGeneratedPrompt();
-    document.getElementById('aiPromptHelp').textContent = AI_PROMPT_TEMPLATE;
     window.addEventListener('resize', syncHeaderOffset);
     window.addEventListener('orientationchange', syncHeaderOffset);
 
