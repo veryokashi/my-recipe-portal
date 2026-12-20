@@ -425,6 +425,78 @@
       display: flex;
     }
 
+    .step-badge {
+      display: inline-block;
+      background: var(--primary);
+      color: #FFF;
+      font-size: 0.7rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+
+    .source-mode-pills {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .mode-pill {
+      border: 1.5px solid var(--border);
+      background: var(--bg);
+      color: var(--text-muted);
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .mode-pill.active {
+      border-color: var(--primary);
+      background: var(--surface-soft);
+      color: var(--primary-dark);
+    }
+
+    .prompt-details {
+      margin: 10px 0 12px;
+    }
+
+    .prompt-details summary {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      cursor: pointer;
+      margin-bottom: 6px;
+      user-select: none;
+    }
+
+    .ai-links-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .ai-link-pill {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.84rem;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
     .badge-note {
       display: inline-block;
       background: var(--surface-soft);
@@ -914,33 +986,70 @@
       </div>
 
       <div id="addMode-ai" class="add-subview active">
+        <!-- STEP 1: プロンプトを作る -->
         <div class="panel-card">
-        <span class="badge-note">かんたん登録</span>
-        <h2 class="panel-title">✨ 生成AIの出力を取り込む</h2>
-        <p class="panel-desc">
-          Gemini や ChatGPT などに<strong>レシピのURL・写真・スクリーンショット・メモ</strong>を渡して返ってきた <strong>JSON</strong> をそのまま貼り付けてください。1件でも複数件でもまとめて追加できます（<code>```json</code> で囲まれたままでもOKです）。
-        </p>
-        <textarea id="aiJsonInput" class="ai-textarea" placeholder='例：
-{
-  "name": "まいにちのTKG",
-  "source": "クックパッド",
-  "url": "https://cookpad.com/...",
-  "ingredients": "ごはん：1杯\n卵：1個\nしょうゆ：適量",
-  "steps": "1. 温かいごはんに卵をのせる。\n2. しょうゆをかけて完成。",
-  "repeatCount": 0
-}'></textarea>
-        <div class="action-row" style="margin-bottom:0;">
-          <button type="button" class="btn-secondary" onclick="previewAiImport()">内容を確認</button>
-          <button type="button" class="btn-primary" onclick="executeAiImport()">レシピに追加する</button>
-        </div>
-        <div id="aiPreviewArea" class="import-preview" style="display:none;"></div>
-      </div>
+          <span class="step-badge">STEP 1</span>
+          <h2 class="panel-title">プロンプトを作る</h2>
+          <div class="source-mode-pills">
+            <button type="button" class="mode-pill active" data-promptmode="url" onclick="switchPromptMode('url')">🔗 URL・メモから</button>
+            <button type="button" class="mode-pill" data-promptmode="photo" onclick="switchPromptMode('photo')">📸 写真・スクショから</button>
+          </div>
 
-      <div class="panel-card">
-        <h2 class="panel-title">📋 生成AIに渡すプロンプト</h2>
-        <p class="panel-desc">下のボタンでプロンプトをコピーし、レシピのURLやメモ、または<strong>料理本・Instagram等の写真やスクショ</strong>を添付して生成AIに送ってください。</p>
-        <pre id="aiPromptQuick" class="prompt-box"></pre>
-        <button type="button" class="btn-secondary btn-full" onclick="copyAiPrompt()">プロンプトをコピー</button>
+          <div id="promptInput-url">
+            <div class="form-group" style="margin-bottom:10px;">
+              <label>レシピのURL（任意）</label>
+              <input id="aiSourceUrl" type="url" placeholder="https://cookpad.com/... や YouTube の URL" oninput="refreshGeneratedPrompt()">
+            </div>
+            <div class="form-group" style="margin-bottom:4px;">
+              <label>メモ・レシピ本文（任意）</label>
+              <textarea id="aiSourceMemo" style="min-height:64px;" placeholder="URLがない場合や補足メモがあれば貼り付けてください" oninput="refreshGeneratedPrompt()"></textarea>
+            </div>
+          </div>
+
+          <div id="promptInput-photo" style="display:none;">
+            <p class="panel-desc" style="margin-bottom:8px;">
+              料理本・雑誌・Instagramのスクショ・手書きメモなどの画像から読み取る用です。次のステップでプロンプトと一緒に画像を添付してAIに送ります。
+            </p>
+            <div class="form-group" style="margin-bottom:4px;">
+              <label>出典のURL・メモ（任意）</label>
+              <input id="aiPhotoNote" type="text" placeholder="例：Instagram (@xxx) / 料理本名 など" oninput="refreshGeneratedPrompt()">
+            </div>
+          </div>
+
+          <details class="prompt-details">
+            <summary>作成されるプロンプトを確認する</summary>
+            <pre id="aiPromptQuick" class="prompt-box" style="margin-bottom:0; max-height:200px; overflow-y:auto;"></pre>
+          </details>
+
+          <button type="button" class="btn-primary btn-full" id="copyPromptBtn" onclick="copyAiPrompt()">📋 プロンプトをコピー</button>
+        </div>
+
+        <!-- STEP 2: 生成AIに送る -->
+        <div class="panel-card">
+          <span class="step-badge">STEP 2</span>
+          <h2 class="panel-title">生成AIに投げる</h2>
+          <p class="panel-desc" id="step2Desc" style="margin-bottom:0;">
+            Gemini や ChatGPT を開き、コピーしたプロンプトをそのまま送信して、返ってきた <strong>JSON</strong> をコピーします。
+          </p>
+          <div class="ai-links-row">
+            <a class="ai-link-pill" href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">✨ Gemini ↗</a>
+            <a class="ai-link-pill" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">💬 ChatGPT ↗</a>
+          </div>
+        </div>
+
+        <!-- STEP 3: アプリで取り込む -->
+        <div class="panel-card">
+          <span class="step-badge">STEP 3</span>
+          <h2 class="panel-title">アプリで取り込む</h2>
+          <p class="panel-desc">
+            返ってきた JSON を貼り付けてください。1件でも複数件でもまとめて追加できます（<code>```json</code> の枠ごと貼ってOK）。
+          </p>
+          <textarea id="aiJsonInput" class="ai-textarea" placeholder='ここに生成AIから返ってきた JSON を貼り付け...'></textarea>
+          <div class="action-row" style="margin-bottom:0;">
+            <button type="button" class="btn-secondary" onclick="previewAiImport()">内容を確認</button>
+            <button type="button" class="btn-primary" onclick="executeAiImport()">レシピに追加する</button>
+          </div>
+          <div id="aiPreviewArea" class="import-preview" style="display:none;"></div>
         </div>
       </div>
 
@@ -1028,10 +1137,9 @@
         <span class="badge-note">おすすめ！</span>
         <h2 class="panel-title">✨ 生成AIでレシピを爆速登録する方法</h2>
         <ol class="help-steps">
-          <li>下の「プロンプトをコピー」をタップします。</li>
-          <li>Gemini や ChatGPT などを開き、コピーした文章と一緒に<strong>レシピのURL・メモ、または写真／スクリーンショット</strong>（雑誌・料理本・Instagram・手書きメモなど）を添付して送信します。</li>
-          <li>返ってきた JSON をコピーします。</li>
-          <li>このアプリの<strong>「✨ 追加」タブ</strong>に貼り付け、「レシピに追加する」を押すと登録完了です。</li>
+          <li><strong>STEP 1</strong>：「✨ 追加」タブで「🔗 URL・メモから」か「📸 写真・スクショから」を選び、プロンプトをコピーします（URLを入れておくと自動でプロンプトに組み込まれます）。</li>
+          <li><strong>STEP 2</strong>：Gemini や ChatGPT を開き、プロンプトを送信します（写真・スクショモードでは画像も一緒に添付）。</li>
+          <li><strong>STEP 3</strong>：返ってきた JSON をコピーし、「✨ 追加」タブの STEP 3 に貼り付けて「レシピに追加する」を押せば完了です。</li>
         </ol>
         <pre id="aiPromptHelp" class="prompt-box" style="margin-top:12px;"></pre>
         <button type="button" class="btn-primary btn-full" onclick="copyAiPrompt()">プロンプトをコピー</button>
@@ -1893,15 +2001,101 @@
       }
     }
 
+    var currentPromptMode = 'url';
+
+    function buildGeneratedPrompt() {
+      var rules = [
+        '【出力ルール】',
+        '- キー名は必ず name, source, url, ingredients, steps, repeatCount にする',
+        '- ingredients と steps は改行（\\n）で区切った文字列にする',
+        '- repeatCount は 0 にする',
+        '- 複数のレシピがある場合は JSON 配列 [ { ... }, { ... } ] で出力する',
+        '- URLが元データにない場合は url を空文字 "" にする',
+        '- source はサイト名・雑誌名・SNSアカウント名など（例：クックパッド / YouTube / 料理本 / Instagram (@xxx)）。不明なら空文字 "" にする',
+        '- 説明文は省き、JSONコードブロックのみ出力する',
+        '',
+        '【出力形式の例】',
+        '```json',
+        '{',
+        '  "name": "レシピ名",',
+        '  "source": "クックパッド",',
+        '  "url": "https://...",',
+        '  "ingredients": "材料1：分量\\n材料2：分量",',
+        '  "steps": "1. 手順1\\n2. 手順2",',
+        '  "repeatCount": 0',
+        '}',
+        '```'
+      ];
+
+      if (currentPromptMode === 'photo') {
+        var noteEl = document.getElementById('aiPhotoNote');
+        var note = noteEl ? noteEl.value.trim() : '';
+        var lines = [
+          '添付した写真・スクリーンショットからレシピ情報を読み取り、「マイレシピポータル」に登録するためのJSONだけをコードブロックで出力してください。',
+          '写真から読み取れる情報をできるだけ正確に書き起こし、見えない項目は空文字 "" にしてください。',
+          ''
+        ].concat(rules);
+        if (note) {
+          lines.push('', '【出典の補足メモ】', note);
+        }
+        return lines.join('\n');
+      }
+
+      var urlEl = document.getElementById('aiSourceUrl');
+      var memoEl = document.getElementById('aiSourceMemo');
+      var url = urlEl ? urlEl.value.trim() : '';
+      var memo = memoEl ? memoEl.value.trim() : '';
+      var urlLines = [
+        '以下のURL・メモからレシピ情報を読み取り、「マイレシピポータル」に登録するためのJSONだけをコードブロックで出力してください。',
+        ''
+      ].concat(rules);
+
+      if (url || memo) {
+        urlLines.push('', '【読み取るレシピ情報】');
+        if (url) urlLines.push('URL: ' + url + '（※出力JSONの url 欄にそのまま入れてください）');
+        if (memo) urlLines.push('メモ・本文:\n' + memo);
+      } else {
+        urlLines.push('', '【読み取るレシピのURLやメモ】', 'ここにURLまたはレシピ内容を貼り付けてください');
+      }
+      return urlLines.join('\n');
+    }
+
+    function switchPromptMode(mode) {
+      currentPromptMode = mode;
+      var pills = document.querySelectorAll('.mode-pill');
+      for (var i = 0; i < pills.length; i++) {
+        pills[i].classList.toggle('active', pills[i].dataset.promptmode === mode);
+      }
+      var urlBox = document.getElementById('promptInput-url');
+      var photoBox = document.getElementById('promptInput-photo');
+      var copyBtn = document.getElementById('copyPromptBtn');
+      var step2Desc = document.getElementById('step2Desc');
+      if (urlBox) urlBox.style.display = mode === 'url' ? 'block' : 'none';
+      if (photoBox) photoBox.style.display = mode === 'photo' ? 'block' : 'none';
+      if (copyBtn) copyBtn.textContent = mode === 'photo' ? '📋 写真・スクショ用プロンプトをコピー' : '📋 プロンプトをコピー';
+      if (step2Desc) {
+        step2Desc.innerHTML = mode === 'photo'
+          ? 'Gemini や ChatGPT を開き、コピーしたプロンプトと<strong>レシピの写真・スクショ画像</strong>を一緒に添付して送信し、返ってきた <strong>JSON</strong> をコピーします。'
+          : 'Gemini や ChatGPT を開き、コピーしたプロンプトをそのまま送信して、返ってきた <strong>JSON</strong> をコピーします。';
+      }
+      refreshGeneratedPrompt();
+    }
+
+    function refreshGeneratedPrompt() {
+      var quick = document.getElementById('aiPromptQuick');
+      if (quick) quick.textContent = buildGeneratedPrompt();
+    }
+
     function copyAiPrompt() {
+      var promptText = buildGeneratedPrompt();
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(AI_PROMPT_TEMPLATE).then(function() {
-          showToast('プロンプトをコピーしました');
+        navigator.clipboard.writeText(promptText).then(function() {
+          showToast(currentPromptMode === 'photo' ? '写真・スクショ用プロンプトをコピーしました' : 'プロンプトをコピーしました');
         }).catch(function() {
-          fallbackCopy(AI_PROMPT_TEMPLATE);
+          fallbackCopy(promptText);
         });
       } else {
-        fallbackCopy(AI_PROMPT_TEMPLATE);
+        fallbackCopy(promptText);
       }
     }
 
@@ -1996,7 +2190,7 @@
     }
 
     /* 初期化 */
-    document.getElementById('aiPromptQuick').textContent = AI_PROMPT_TEMPLATE;
+    refreshGeneratedPrompt();
     document.getElementById('aiPromptHelp').textContent = AI_PROMPT_TEMPLATE;
     window.addEventListener('resize', syncHeaderOffset);
     window.addEventListener('orientationchange', syncHeaderOffset);
